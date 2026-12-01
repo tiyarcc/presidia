@@ -1,5 +1,10 @@
 <title>Presidia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Presidia is a virtual isometric city of 1,000 houses. Follow, comment your name, and a house lights up with your name on it.">
+<meta property="og:title" content="Presidia: 1,000 houses. One has your name on it.">
+<meta property="og:description" content="A virtual city for followers. The earlier you move in, the closer you live to the Presidential Palace.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#070d1c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 /* Layout: city map is the hero; a narrow control column (claim, search, arrivals) sits beside it, stacked on phones. */
@@ -58,6 +63,11 @@ ul.list li:first-child{border-top:0}
 ul.list .n{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 ul.list .u{min-width:0;overflow-wrap:anywhere}
 .tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px}
+.news{margin-top:28px}.news h2{font:700 20px var(--display);margin:0 0 10px}
+.post{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.post h3{font:700 16px var(--display);margin:0 0 2px}.post time{font-size:12px;color:var(--muted)}.post p{margin:6px 0 0;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
+.info a{color:var(--lamp);font-weight:600;font-size:13px}
+footer a{color:var(--muted)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}
 .steps div{border-top:2px solid var(--line);padding-top:12px}
 .steps h3{font:700 16px var(--display);margin:0 0 4px}
@@ -90,7 +100,7 @@ footer{margin-top:36px;color:var(--muted);font-size:12.5px;border-top:1px solid 
       <div class="legend"><span class="l1">Occupied</span><span class="l2">Empty</span></div>
       <div class="info" id="info" hidden>
         <button class="x" id="infoX" aria-label="Close">×</button>
-        <h3 id="iT"></h3><p id="iA"></p><p id="iB"></p>
+        <h3 id="iT"></h3><p id="iA"></p><p id="iB"></p><p><a id="iCard" href="#" target="_blank" rel="noopener" hidden>Open resident card</a></p>
       </div>
     </div>
 
@@ -120,13 +130,15 @@ footer{margin-top:36px;color:var(--muted);font-size:12.5px;border-top:1px solid 
     </aside>
   </div>
 
+  <section class="news" id="news" hidden><h2>From the President</h2><div id="newsList"></div></section>
+
   <div class="steps">
     <div><h3>Follow</h3><p>Follow the city owner on Facebook.</p></div>
     <div><h3>Comment your name</h3><p>Write your name in the comments of the latest post.</p></div>
     <div><h3>Your house lights up</h3><p>Your name goes on the empty house closest to the palace. The earlier you come, the closer you are.</p></div>
   </div>
 
-  <footer>Presidia is an entertainment project. Resident data on this page only contains names their owners gave voluntarily. Rows marked “example” are placeholders.</footer>
+  <footer><a href="privacy.html">Privacy and name removal</a> · Presidia is an entertainment project. Resident data on this page only contains names their owners gave voluntarily. Rows marked “example” are placeholders.</footer>
 </div>
 
 <script type="application/json" id="residents">[
@@ -158,9 +170,11 @@ try { residents = JSON.parse($('residents').textContent); } catch (e) {}
 const fmt = n => n.toLocaleString('en-US');
 const clean = s => String(s).trim().replace(/^@+/, '').replace(/\s+/g, ' ');
 const norm = s => clean(s).toLowerCase();
+const JOBS = ['Farmer', 'Fisher', 'Cook', 'Police Officer', 'Teacher', 'Builder', 'Doctor', 'Baker', 'Mail Carrier', 'Engineer', 'Mechanic', 'Librarian'];
+function jobFor(name) { let x = 7; for (const c of name.toLowerCase()) x = (x * 31 + c.charCodeAt(0)) >>> 0; return JOBS[x % JOBS.length]; }
 function rankName(joined) {
   const days = Math.floor((Date.now() - new Date(joined + 'T00:00:00').getTime()) / 864e5);
-  return days < 7 ? 'New resident' : days < 30 ? 'Resident' : 'Veteran';
+  return days < 7 ? 'New resident' : days < 30 ? 'Resident' : days < 90 ? 'Veteran' : 'Elder';
 }
 
 /* ---------- layout kota ---------- */
@@ -339,10 +353,11 @@ function select(n, center) {
   selected = n; const h = houses[n - 1], res = owner.get(n);
   if (center) { const c = proj(h.i + .5, h.j + .5, 20); cam.x = c[0]; cam.y = c[1]; cam.z = Math.max(cam.z, .75); }
   $('iT').textContent = res ? res.user : 'House #' + fmt(n) + ' is still empty';
-  $('iA').textContent = res ? 'House #' + fmt(n) + ' · ' + rankName(res.joined) : 'Number ' + fmt(n) + ' of 1,000';
+  $('iA').textContent = res ? 'House #' + fmt(n) + ' · ' + jobFor(res.user) + ' · ' + rankName(res.joined) : 'Number ' + fmt(n) + ' of 1,000';
   const dist = Math.hypot(h.i + .5 - CC, h.j + .5 - CC);
   $('iB').textContent = res ? 'Moved in ' + new Date(res.joined + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) + (res.sample ? ' (example)' : '')
     : 'Distance to the palace: ' + dist.toFixed(0) + ' blocks. Comment your name to claim this house.';
+  $('iCard').hidden = !res; if (res) $('iCard').href = 'card.html?u=' + encodeURIComponent(res.user);
   $('info').hidden = false; draw();
 }
 $('infoX').onclick = () => { selected = 0; $('info').hidden = true; draw(); };
@@ -391,5 +406,19 @@ fetch('/api/residents', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promi
     .map(x => ({ user: x.user, joined: x.joined, sample: !!x.sample }));
   assign(); renderRecent(); draw();
   const q = $('q').value.trim(); if (q.length > 1) $('q').dispatchEvent(new Event('input'));
+}).catch(() => {});
+
+/* President's news feed (shows only when the backend returns posts) */
+fetch('/api/news').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !Array.isArray(j.posts) || !j.posts.length) return;
+  const box = $('newsList'); box.textContent = '';
+  j.posts.forEach(p => {
+    const d = document.createElement('div'); d.className = 'post';
+    const t = document.createElement('h3'); t.textContent = String(p.title);
+    const tm = document.createElement('time'); tm.textContent = new Date(p.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+    const b = document.createElement('p'); b.textContent = String(p.body);
+    d.append(t, tm, b); box.append(d);
+  });
+  $('news').hidden = false;
 }).catch(() => {});
 </script>

@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Resident Card · Presidia</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=Space+Grotesk:wght@700&display=swap">
+<style>
+:root{--bg:#070d1c;--panel:#0d1730;--line:#22365f;--fg:#e8eefc;--muted:#8fa3c8;--lamp:#ffb938;--ink:#2a1700;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;padding:20px max(16px,env(safe-area-inset-left,0px));min-height:100vh}
+.w{max-width:440px;margin:0 auto;text-align:center}a.back{display:inline-block;color:var(--muted);margin-bottom:12px;text-decoration:none}
+canvas{width:100%;height:auto;border-radius:16px;border:1px solid var(--line);background:#050a16}
+.btn{display:block;width:100%;height:48px;line-height:48px;border-radius:10px;border:0;background:var(--lamp);color:var(--ink);font:700 16px "Space Grotesk",system-ui,sans-serif;cursor:pointer;margin-top:12px;text-decoration:none}
+.btn.g{background:transparent;color:var(--fg);border:1px solid var(--line);line-height:46px}
+p{color:var(--muted)}[hidden]{display:none!important}
+</style></head><body><div class="w">
+<a class="back" href="./">← Back to the city</a>
+<div id="ok" hidden>
+  <canvas id="cv" width="1080" height="1920" aria-label="Resident card"></canvas>
+  <a class="btn" id="dl" href="#" download="presidia-card.png">Download card (for your Story)</a>
+  <button class="btn g" id="cp">Copy link to my house</button>
+</div>
+<p id="nf" hidden>No resident with that name yet. Comment your name on the latest post and ask to be added.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const JOBS=['Farmer','Fisher','Cook','Police Officer','Teacher','Builder','Doctor','Baker','Mail Carrier','Engineer','Mechanic','Librarian'];
+const jobFor=n=>{let x=7;for(const c of n.toLowerCase())x=(x*31+c.charCodeAt(0))>>>0;return JOBS[x%JOBS.length]};
+const rankFor=j=>{const d=Math.floor((Date.now()-new Date(j+'T00:00:00').getTime())/864e5);return d<7?'New resident':d<30?'Resident':d<90?'Veteran':'Elder'};
+const district=n=>n<=100?'Palace District':n<=400?'Inner Ring':n<=800?'Middle Ring':'Outer Ring';
+const q=new URLSearchParams(location.search).get('u')||'';
+function poly(c,pts,f){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=f;c.fill()}
+function draw(res,n){
+  const c=$('cv').getContext('2d'),W=1080,H=1920;
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050a1c');g.addColorStop(.55,'#0f2142');g.addColorStop(1,'#050a16');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(210,225,255,.7)';for(let i=0;i<90;i++)c.fillRect((i*211)%W,(i*137)%900,2.4,2.4);
+  // glowing house
+  const cx=W/2,cy=760;
+  const gl=c.createRadialGradient(cx,cy,20,cx,cy,420);gl.addColorStop(0,'rgba(255,185,56,.45)');gl.addColorStop(1,'rgba(255,185,56,0)');c.fillStyle=gl;c.fillRect(0,300,W,900);
+  poly(c,[[cx,cy+170],[cx+300,cy+10],[cx,cy-150],[cx-300,cy+10]],'#162c2e');
+  poly(c,[[cx-120,cy+60],[cx,cy+120],[cx,cy-40],[cx-120,cy-100]],'#b05c34');
+  poly(c,[[cx,cy+120],[cx+120,cy+60],[cx+120,cy-100],[cx,cy-40]],'#e08c54');
+  poly(c,[[cx-145,cy-95],[cx,cy-30],[cx,cy-190],[cx-60,cy-250]],'#622626');
+  poly(c,[[cx,cy-30],[cx+145,cy-95],[cx+60,cy-250],[cx,cy-190]],'#8c3a32');
+  poly(c,[[cx-145,cy-95],[cx,cy-30],[cx+145,cy-95],[cx,cy-250]],'#7a3030');
+  poly(c,[[cx-90,cy-20],[cx-40,cy+2],[cx-40,cy+50],[cx-90,cy+28]],'#ffdc80');
+  poly(c,[[cx+40,cy+2],[cx+90,cy-20],[cx+90,cy+28],[cx+40,cy+50]],'#ffdc80');
+  c.textAlign='center';c.fillStyle='#ffb938';c.font='700 46px "Space Grotesk",system-ui,sans-serif';c.fillText('PRESIDIA  ·  RESIDENT CARD',cx,300);
+  let fs=110;c.fillStyle='#ffffff';do{c.font=`700 ${fs}px "Space Grotesk",system-ui,sans-serif`;fs-=4}while(c.measureText(res.user).width>W-140&&fs>40);
+  c.fillText(res.user,cx,1180);
+  c.fillStyle='#ffb938';c.font='700 76px "Space Grotesk",system-ui,sans-serif';c.fillText('House #'+n.toLocaleString('en-US'),cx,1290);
+  const rows=[['Job',jobFor(res.user)],['Rank',rankFor(res.joined)],['District',district(n)],['Moved in',new Date(res.joined+'T00:00:00').toLocaleDateString('en-US',{day:'numeric',month:'long',year:'numeric'})]];
+  rows.forEach((r,i)=>{const y=1420+i*84;c.textAlign='left';c.fillStyle='#8fa3c8';c.font='500 38px Inter,system-ui,sans-serif';c.fillText(r[0],150,y);c.textAlign='right';c.fillStyle='#e8eefc';c.font='600 42px Inter,system-ui,sans-serif';c.fillText(r[1],W-150,y);c.fillStyle='rgba(34,54,95,.9)';c.fillRect(150,y+26,W-300,2)});
+  c.textAlign='center';c.fillStyle='#8fa3c8';c.font='500 34px Inter,system-ui,sans-serif';c.fillText('A virtual city. 1,000 houses. One has your name on it.',cx,1810);
+  $('dl').href=$('cv').toDataURL('image/png');
+}
+function show(list){
+  const k=list.findIndex(r=>r.user.toLowerCase()===q.trim().toLowerCase());
+  if(k<0){$('nf').hidden=false;return}
+  $('ok').hidden=false;draw(list[k],k+1);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw(list[k],k+1));
+  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('cp').textContent='Link copied'}catch(e){$('cp').textContent=location.href}};
+}
+if(!q){$('nf').hidden=false}
+else fetch('/api/residents',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch('residents.json').then(r=>r.json()))
+  .then(j=>show(j.residents.map(x=>({user:String(x.user),joined:String(x.joined).slice(0,10)})))).catch(()=>{$('nf').hidden=false});
+
+</script></body></html>
