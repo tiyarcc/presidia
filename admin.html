@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Presidia Admin</title>
+<style>
+:root{--bg:#070d1c;--panel:#0d1730;--line:#22365f;--fg:#e8eefc;--muted:#8fa3c8;--lamp:#ffb938;--ink:#2a1700;--ok:#6fe3a1;--err:#ff9a8a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif;padding:24px max(16px,env(safe-area-inset-left,0px))}
+.w{max-width:720px;margin:0 auto}h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 8px}p{color:var(--muted);margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+textarea,input{width:100%;border-radius:10px;border:1px solid var(--line);background:#081022;color:var(--fg);padding:10px 12px;font:15px/1.5 system-ui,sans-serif}
+textarea{min-height:150px}button{margin-top:12px;height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--lamp);color:var(--ink);font:700 15px system-ui;cursor:pointer}
+button.g{background:transparent;color:var(--fg);border:1px solid var(--line)}button:disabled{opacity:.6;cursor:wait}
+.msg{margin-top:10px;font-size:14px;min-height:20px}.ok{color:var(--ok)}.err{color:var(--err)}
+ul{margin:8px 0 0;padding-left:20px;max-height:260px;overflow:auto;color:var(--muted);font-size:14px}
+</style></head><body><div class="w">
+<h1>Presidia Admin</h1>
+<p>Add the people who commented on your Facebook post. House numbers follow the order they are added, so earlier names get houses closer to the palace.</p>
+<div class="card">
+  <label for="pw">Admin password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <label for="names">New names, one per line</label>
+  <textarea id="names" placeholder="Rina Putri&#10;Budi Santoso&#10;Sari Kusuma"></textarea>
+  <label for="date">Move-in date</label><input id="date" type="date">
+  <button id="add">Add residents</button>
+  <div class="msg" id="m1" role="status"></div>
+</div>
+<div class="card">
+  <h2>Remove a name</h2>
+  <p>Careful: houses of everyone added after that person shift up by one number.</p>
+  <label for="rm">Exact name</label><input id="rm">
+  <button id="rem" class="g">Remove</button>
+  <div class="msg" id="m2" role="status"></div>
+</div>
+<div class="card">
+  <h2>Current residents</h2>
+  <button id="ls" class="g" style="margin-top:0">Load list</button>
+  <div class="msg" id="m3" role="status"></div><ul id="list"></ul>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+$('date').value=new Date().toISOString().slice(0,10);
+async function call(body,msgEl,btn){
+  msgEl.className='msg';msgEl.textContent='Working...';btn.disabled=true;
+  try{
+    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value,...body})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){msgEl.classList.add('err');msgEl.textContent=j.error||'Something went wrong.';return null}
+    return j;
+  }catch(e){msgEl.classList.add('err');msgEl.textContent='Could not reach the server.';return null}
+  finally{btn.disabled=false}
+}
+$('add').onclick=async()=>{
+  const names=$('names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!names.length){$('m1').className='msg err';$('m1').textContent='Enter at least one name.';return}
+  const j=await call({action:'add',names,date:$('date').value},$('m1'),$('add'));
+  if(j){$('m1').className='msg ok';$('m1').textContent=j.added+' added, '+j.skipped+' skipped (duplicates or invalid). Total residents: '+j.total+'.';$('names').value=''}
+};
+$('rem').onclick=async()=>{
+  if(!$('rm').value.trim()){$('m2').className='msg err';$('m2').textContent='Enter the exact name.';return}
+  const j=await call({action:'remove',name:$('rm').value},$('m2'),$('rem'));
+  if(j){$('m2').className='msg '+(j.removed?'ok':'err');$('m2').textContent=j.removed?'Removed. Total residents: '+j.total+'.':'No resident with that name.'}
+};
+$('ls').onclick=async()=>{
+  const j=await call({action:'list'},$('m3'),$('ls'));
+  if(!j)return;$('m3').className='msg ok';$('m3').textContent=j.residents.length+' residents.';
+  const ul=$('list');ul.textContent='';j.residents.forEach((r,i)=>{const li=document.createElement('li');li.textContent='#'+(i+1)+'  '+r.user+'  ('+r.joined+')';ul.append(li)});
+};
+</script></body></html>

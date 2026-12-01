@@ -1,0 +1,395 @@
+<title>Presidia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: city map is the hero; a narrow control column (claim, search, arrivals) sits beside it, stacked on phones. */
+:root{
+  --bg:#070d1c; --panel:#0d1730; --panel2:#111f3f; --line:#22365f;
+  --fg:#e8eefc; --muted:#8fa3c8; --lamp:#ffb938; --lamp-ink:#2a1700; --blue:#7cc8ff; --ok:#6fe3a1;
+  --display:'Space Grotesk',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);margin:0;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
+.brand{font:700 20px var(--display);letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--lamp);box-shadow:0 0 14px 3px rgba(255,185,56,.6)}
+.hdr-note{color:var(--muted);font-size:13px}
+h1{font:700 clamp(30px,6vw,52px)/1.05 var(--display);margin:8px 0 12px;text-wrap:balance;max-width:16ch}
+h1 em{font-style:normal;color:var(--lamp)}
+.lead{color:var(--muted);max-width:56ch;margin:0 0 22px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#050a16;height:clamp(440px,68vh,720px);touch-action:none}
+canvas{width:100%;height:100%;display:block;cursor:grab}
+canvas.drag{cursor:grabbing}
+.hud{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{background:rgba(8,16,34,.82);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+.chip small{display:block;font:600 10px var(--body);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.chip b{font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:14px;font-size:12px;color:var(--muted);background:rgba(8,16,34,.82);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend .l1::before{background:var(--lamp)} .legend .l2::before{background:#1c3b78;border:1px solid var(--blue)}
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(8,16,34,.85);color:var(--fg);font:600 20px var(--body);cursor:pointer}
+.info{position:absolute;left:12px;right:12px;bottom:58px;max-width:340px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.info h3{margin:0 0 2px;font:700 17px var(--display)}
+.info p{margin:2px 0;color:var(--muted);font-size:13px}
+.info .x{position:absolute;right:8px;top:6px;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font:700 17px var(--display);margin:0 0 4px}
+.card p{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input[type=text]{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#081022;color:var(--fg);padding:0 12px;font:500 15px var(--body)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;border-radius:10px;border:0;background:var(--lamp);color:var(--lamp-ink);font:700 16px var(--display);cursor:pointer;margin-top:10px;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);height:42px;font:600 14px var(--body)}
+.fine{font-size:12px;color:var(--muted);margin:10px 0 0}
+.msg{font-size:13px;margin-top:8px;min-height:18px}
+.msg.ok{color:var(--ok)} .msg.err{color:#ff9a8a}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ul.list li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+ul.list li:first-child{border-top:0}
+ul.list .n{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+ul.list .u{min-width:0;overflow-wrap:anywhere}
+.tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}
+.steps div{border-top:2px solid var(--line);padding-top:12px}
+.steps h3{font:700 16px var(--display);margin:0 0 4px}
+.steps p{margin:0;color:var(--muted);font-size:14px}
+footer{margin-top:36px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+.modal{position:fixed;inset:0;background:rgba(3,6,14,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal .box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:440px;width:100%}
+.modal h3{font:700 20px var(--display);margin:0 0 8px}
+.modal ol{padding-left:18px;color:var(--muted);margin:8px 0 14px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><i></i><span id="cityName">Presidia</span></div>
+    <div class="hdr-note">A virtual city. Not real property.</div>
+  </header>
+
+  <h1>1,000 houses. One has <em>your name</em> on it.</h1>
+  <p class="lead">Presidia is led by <b id="presName">the President</b>. The earlier you move in, the closer your house is to the Presidential Palace. Find your name on the map, or claim your house now.</p>
+
+  <div class="grid">
+    <div class="mapbox" id="mapbox">
+      <canvas id="cv" aria-label="Isometric map of the city of Presidia"></canvas>
+      <div class="hud">
+        <div class="chip"><small>Residents</small><b id="sTaken">0</b></div>
+        <div class="chip"><small>Empty houses</small><b id="sFree">1,000</b></div>
+      </div>
+      <div class="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zHome" aria-label="Show the whole city" style="font-size:14px">⌂</button></div>
+      <div class="legend"><span class="l1">Occupied</span><span class="l2">Empty</span></div>
+      <div class="info" id="info" hidden>
+        <button class="x" id="infoX" aria-label="Close">×</button>
+        <h3 id="iT"></h3><p id="iA"></p><p id="iB"></p>
+      </div>
+    </div>
+
+    <aside class="side">
+      <section class="card" id="claim">
+        <h2>Claim your house</h2>
+        <p>Free. Two steps, then your name goes on the next empty house closest to the palace.</p>
+        <a class="btn" id="igBtn" href="#" target="_blank" rel="noopener">1. Follow <span id="igHandle">our page</span> on Facebook</a>
+        <label for="uname" style="margin-top:14px">2. Comment your name on the latest post</label>
+        <input type="text" id="uname" placeholder="Your name" autocomplete="off" spellcheck="false" maxlength="40">
+        <button class="btn ghost" id="payBtn" style="margin-top:10px">Preview my house</button>
+        <div class="msg" id="claimMsg" role="status"></div>
+        <p class="fine">Houses are items in a virtual city, not real property. The owner updates the resident list regularly.</p>
+      </section>
+
+      <section class="card">
+        <h2>Find a resident</h2>
+        <label for="q">Name</label>
+        <input type="text" id="q" placeholder="Name" autocomplete="off" spellcheck="false">
+        <div class="msg" id="qMsg" role="status"></div>
+      </section>
+
+      <section class="card">
+        <h2>Latest residents</h2>
+        <ul class="list" id="recent"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <div class="steps">
+    <div><h3>Follow</h3><p>Follow the city owner on Facebook.</p></div>
+    <div><h3>Comment your name</h3><p>Write your name in the comments of the latest post.</p></div>
+    <div><h3>Your house lights up</h3><p>Your name goes on the empty house closest to the palace. The earlier you come, the closer you are.</p></div>
+  </div>
+
+  <footer>Presidia is an entertainment project. Resident data on this page only contains names their owners gave voluntarily. Rows marked “example” are placeholders.</footer>
+</div>
+
+<script type="application/json" id="residents">[
+  {"user":"Example Rina","joined":"2026-11-20","sample":true},
+  {"user":"Example Bayu","joined":"2026-11-24","sample":true},
+  {"user":"Example Sari","joined":"2026-11-27","sample":true},
+  {"user":"Example Dimas","joined":"2026-11-29","sample":true},
+  {"user":"Example Lia","joined":"2026-11-30","sample":true}
+]</script>
+
+<script>
+/* ===== Pengaturan pemilik kota: ubah di sini ===== */
+const CONFIG = {
+  cityName: 'Presidia',
+  presidentName: 'the President',   // or your name / page name
+  facebookName: 'our page',        // your Facebook page or profile name
+  facebookUrl: 'https://www.facebook.com/'  // e.g. 'https://www.facebook.com/yourpage'
+};
+/* ================================================= */
+
+const $ = id => document.getElementById(id);
+$('cityName').textContent = CONFIG.cityName; document.title = CONFIG.cityName;
+$('presName').textContent = CONFIG.presidentName;
+$('igHandle').textContent = CONFIG.facebookName; $('igBtn').href = CONFIG.facebookUrl;
+
+/* ---------- data ---------- */
+let residents = [];
+try { residents = JSON.parse($('residents').textContent); } catch (e) {}
+const fmt = n => n.toLocaleString('en-US');
+const clean = s => String(s).trim().replace(/^@+/, '').replace(/\s+/g, ' ');
+const norm = s => clean(s).toLowerCase();
+function rankName(joined) {
+  const days = Math.floor((Date.now() - new Date(joined + 'T00:00:00').getTime()) / 864e5);
+  return days < 7 ? 'New resident' : days < 30 ? 'Resident' : 'Veteran';
+}
+
+/* ---------- layout kota ---------- */
+const N = 49, CC = 24.5, TW = 84, TH = 42;
+const isRoad = (i, j) => i % 5 === 4 || j % 5 === 4;
+const inPlaza = (i, j) => i >= 22 && i <= 26 && j >= 22 && j <= 26;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const cand = [];
+for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+  if (isRoad(i, j) || inPlaza(i, j)) continue;
+  const d = Math.hypot(i + .5 - CC, j + .5 - CC);
+  cand.push({ i, j, d, k: d + (rnd() * 2.8 - 1.4) });
+}
+cand.sort((a, b) => a.k - b.k);
+const houses = cand.slice(0, 1000).map((c, n) => {
+  const r = rnd;
+  return { n: n + 1, i: c.i, j: c.j, a: .30 + r() * .07, hw: 20 + r() * 9, rh: 17 + r() * 10,
+           hue: Math.floor(r() * 4), kind: Math.floor(r() * 3), door: r() };
+});
+const rmax = Math.max(...cand.slice(0, 1000).map(c => c.d)) + 1.2;
+const drawOrder = houses.slice().sort((a, b) => (a.i + a.j) - (b.i + b.j));
+const owner = new Map(); // house n -> resident
+function assign() {
+  owner.clear();
+  residents.slice(0, 1000).forEach((r, k) => owner.set(k + 1, r));
+  $('sTaken').textContent = fmt(Math.min(residents.length, 1000));
+  $('sFree').textContent = fmt(Math.max(0, 1000 - residents.length));
+}
+assign();
+
+/* ---------- kamera & proyeksi ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+const cam = { x: 0, y: 0, z: .2 };
+const proj = (u, v, z = 0) => [(u - v) * TW / 2, (u + v - 2 * CC) * TH / 2 - z];
+function resize() {
+  const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; draw();
+}
+function home() { cam.x = 0; cam.y = 0; cam.z = Math.min(W / 3000, H / 1650); draw(); }
+const s2w = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - H / 2) / cam.z + cam.y];
+
+/* ---------- gambar ---------- */
+const WALL = [[176,92,52],[168,96,70],[186,104,56],[160,88,60]];
+const ROOF = [[98,38,38],[86,44,44],[110,48,36],[70,40,52]];
+const rgb = (c, k = 1, a = 1) => `rgba(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0},${a})`;
+let selected = 0, tick = 0;
+
+function poly(pts, fill, stroke) {
+  ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1 / cam.z * .9; ctx.stroke(); }
+}
+function prism(u0, v0, u1, v1, z0, z1, cl, cr, ct, st) {
+  poly([proj(u0, v1, z0), proj(u1, v1, z0), proj(u1, v1, z1), proj(u0, v1, z1)], cl, st);
+  poly([proj(u1, v1, z0), proj(u1, v0, z0), proj(u1, v0, z1), proj(u1, v1, z1)], cr, st);
+  poly([proj(u0, v0, z1), proj(u1, v0, z1), proj(u1, v1, z1), proj(u0, v1, z1)], ct, st);
+}
+function drawHouse(h, lit) {
+  const cu = h.i + .5, cv_ = h.j + .5, a = h.a, e = a + .05, top = h.hw + h.rh;
+  const wl = WALL[h.hue], rf = ROOF[h.hue];
+  const ST = 'rgba(205,238,255,.95)', NV = 'rgb(20,48,92)';
+  const wL = lit ? rgb(wl) : NV, wR = lit ? rgb(wl, 1.3) : NV;
+  const rL = lit ? rgb(rf) : NV, rR = lit ? rgb(rf, 1.45) : NV, sk = lit ? null : ST;
+  poly([proj(cu - a, cv_ + a, 0), proj(cu + a, cv_ + a, 0), proj(cu + a, cv_ + a, h.hw), proj(cu - a, cv_ + a, h.hw)], wL, sk);
+  poly([proj(cu + a, cv_ + a, 0), proj(cu + a, cv_ - a, 0), proj(cu + a, cv_ - a, h.hw), proj(cu + a, cv_ + a, h.hw)], wR, sk);
+  const ap = proj(cu, cv_, top);
+  poly([proj(cu - e, cv_ + e, h.hw), proj(cu + e, cv_ + e, h.hw), ap], rL, sk);
+  poly([proj(cu + e, cv_ + e, h.hw), proj(cu + e, cv_ - e, h.hw), ap], rR, sk);
+  const win = lit ? 'rgb(255,220,128)' : 'rgba(160,205,245,.9)';
+  [[.18, .40], [.60, .82]].forEach(([s0, s1]) => {
+    const f = (s, t) => proj(cu - a + 2 * a * s, cv_ + a, t * h.hw);
+    poly([f(s0, .38), f(s1, .38), f(s1, .78), f(s0, .78)], lit ? win : null, lit ? null : win);
+  });
+  const g = (s, t) => proj(cu + a, cv_ + a - 2 * a * s, t * h.hw);
+  poly([g(.16, 0), g(.40, 0), g(.40, .62), g(.16, .62)], lit ? 'rgb(60,28,20)' : null, lit ? null : win);
+  poly([g(.58, .38), g(.82, .38), g(.82, .78), g(.58, .78)], lit ? win : null, lit ? null : win);
+}
+function drawPalace(lit) {
+  const sl = lit ? 'rgb(178,128,96)' : 'rgb(20,48,92)', sr = lit ? 'rgb(232,186,138)' : 'rgb(20,48,92)', st = lit ? 'rgb(150,104,84)' : 'rgb(20,48,92)';
+  const k = lit ? null : 'rgba(205,238,255,.95)';
+  prism(22.35, 22.7, 26.65, 26.3, 0, 6, sl, sr, st, k);
+  prism(22.6, 22.9, 23.5, 26.1, 6, 34, sl, sr, st, k);
+  prism(25.5, 22.9, 26.4, 26.1, 6, 34, sl, sr, st, k);
+  prism(23.3, 23.3, 25.7, 25.7, 6, 52, sl, sr, st, k);
+  if (lit) for (let q = 0; q < 6; q++) {
+    const u = 23.4 + q * .38;
+    poly([proj(u, 25.7, 14), proj(u + .2, 25.7, 14), proj(u + .2, 25.7, 36), proj(u, 25.7, 36)], 'rgb(255,232,150)');
+  }
+  const c = proj(24.5, 24.5, 66), rx = .95 * TW / Math.SQRT2, ry = .95 * TH / Math.SQRT2;
+  ctx.beginPath(); ctx.ellipse(c[0], c[1] + 7, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = lit ? 'rgb(190,140,110)' : 'rgb(20,48,92)'; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.lineWidth = 1 / cam.z; ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, rx * .95, 0, Math.PI, 0); ctx.closePath();
+  ctx.fillStyle = lit ? 'rgb(240,196,100)' : 'rgb(20,48,92)'; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(c[0], c[1] - rx * .95); ctx.lineTo(c[0], c[1] - rx * .95 - 52);
+  ctx.strokeStyle = lit ? 'rgb(240,230,200)' : 'rgba(205,238,255,.95)'; ctx.lineWidth = 2 / cam.z * .8; ctx.stroke();
+  poly([[c[0], c[1] - rx * .95 - 52], [c[0] + 34, c[1] - rx * .95 - 47], [c[0], c[1] - rx * .95 - 36]], 'rgb(206,48,48)');
+}
+function draw() {
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#050a16'; ctx.fillRect(0, 0, W, H);
+  // stars
+  ctx.fillStyle = 'rgba(200,220,255,.5)';
+  for (let q = 0; q < 70; q++) ctx.fillRect((q * 97.3) % W, (q * 53.7) % (H * .5), 1.2, 1.2);
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  // tanah
+  for (let s = 0; s <= 2 * N; s++) for (let i = Math.max(0, s - N + 1); i <= Math.min(N - 1, s); i++) {
+    const j = s - i, d = Math.hypot(i + .5 - CC, j + .5 - CC);
+    if (d > rmax) continue;
+    ctx.fillStyle = inPlaza(i, j) ? '#4a4852' : isRoad(i, j) ? '#222632' : '#162c2e';
+    poly([proj(i, j), proj(i + 1, j), proj(i + 1, j + 1), proj(i, j + 1)], ctx.fillStyle, isRoad(i, j) || inPlaza(i, j) ? null : 'rgba(60,120,150,.28)');
+  }
+  const palaceLit = residents.length > 0;
+  let pd = false;
+  for (const h of drawOrder) {
+    if (!pd && h.i + h.j > 50) { drawPalace(palaceLit); pd = true; }
+    drawHouse(h, owner.has(h.n));
+  }
+  if (!pd) drawPalace(palaceLit);
+  if (selected) {
+    const h = houses[selected - 1], c = proj(h.i + .5, h.j + .5, 0);
+    ctx.strokeStyle = '#ffb938'; ctx.lineWidth = 3 / cam.z;
+    ctx.beginPath(); ctx.ellipse(c[0], c[1], 50, 25, 0, 0, Math.PI * 2); ctx.stroke();
+    const t = proj(h.i + .5, h.j + .5, h.hw + h.rh + 30), nm = owner.get(selected) ? owner.get(selected).user : 'House #' + selected;
+    ctx.font = `600 ${15 / cam.z}px Inter, sans-serif`;
+    const w = ctx.measureText(nm).width + 22 / cam.z, hh = 28 / cam.z;
+    ctx.fillStyle = '#f0e2c0'; ctx.beginPath(); ctx.roundRect(t[0] - w / 2, t[1] - hh, w, hh, 8 / cam.z); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(t[0] - 6 / cam.z, t[1] - 1); ctx.lineTo(t[0] + 6 / cam.z, t[1] - 1); ctx.lineTo(t[0], t[1] + 9 / cam.z); ctx.fill();
+    ctx.fillStyle = '#46301e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nm, t[0], t[1] - hh / 2);
+  }
+  ctx.restore();
+}
+
+/* ---------- interaksi peta ---------- */
+const ptrs = new Map(); let moved = 0, pinch = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; cv.classList.add('drag'); pinch = 0; });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId), nx = [e.clientX, e.clientY];
+  if (ptrs.size === 1) { cam.x -= (nx[0] - p[0]) / cam.z; cam.y -= (nx[1] - p[1]) / cam.z; moved += Math.abs(nx[0] - p[0]) + Math.abs(nx[1] - p[1]); }
+  ptrs.set(e.pointerId, nx);
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomBy(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; moved += 10;
+  }
+  draw();
+});
+const up = e => {
+  const was = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); cv.classList.remove('drag');
+  if (was && e.type === 'pointerup' && moved < 6 && ptrs.size === 0) pick(e.clientX, e.clientY);
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+function zoomBy(f, cx, cy) {
+  const r = cv.getBoundingClientRect(), sx = cx - r.left, sy = cy - r.top, [wx, wy] = s2w(sx, sy);
+  cam.z = Math.max(.07, Math.min(2.2, cam.z * f));
+  cam.x = wx - (sx - W / 2) / cam.z; cam.y = wy - (sy - H / 2) / cam.z;
+}
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); draw(); }, { passive: false });
+const mid = () => { const r = cv.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+$('zIn').onclick = () => { zoomBy(1.4, ...mid()); draw(); };
+$('zOut').onclick = () => { zoomBy(1 / 1.4, ...mid()); draw(); };
+$('zHome').onclick = () => { selected = 0; $('info').hidden = true; home(); };
+
+function pick(cx, cy) {
+  const r = cv.getBoundingClientRect(), [wx, wy] = s2w(cx - r.left, cy - r.top);
+  let best = 0, bd = 1e9;
+  for (const h of houses) {
+    const c = proj(h.i + .5, h.j + .5, h.hw * .6), d = Math.hypot(c[0] - wx, c[1] - wy);
+    if (d < bd) { bd = d; best = h.n; }
+  }
+  if (bd < 48) select(best, false); else { selected = 0; $('info').hidden = true; draw(); }
+}
+function select(n, center) {
+  selected = n; const h = houses[n - 1], res = owner.get(n);
+  if (center) { const c = proj(h.i + .5, h.j + .5, 20); cam.x = c[0]; cam.y = c[1]; cam.z = Math.max(cam.z, .75); }
+  $('iT').textContent = res ? res.user : 'House #' + fmt(n) + ' is still empty';
+  $('iA').textContent = res ? 'House #' + fmt(n) + ' · ' + rankName(res.joined) : 'Number ' + fmt(n) + ' of 1,000';
+  const dist = Math.hypot(h.i + .5 - CC, h.j + .5 - CC);
+  $('iB').textContent = res ? 'Moved in ' + new Date(res.joined + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) + (res.sample ? ' (example)' : '')
+    : 'Distance to the palace: ' + dist.toFixed(0) + ' blocks. Comment your name to claim this house.';
+  $('info').hidden = false; draw();
+}
+$('infoX').onclick = () => { selected = 0; $('info').hidden = true; draw(); };
+
+/* ---------- panel ---------- */
+function renderRecent() {
+  const ul = $('recent'); ul.textContent = '';
+  const last = residents.slice(-6).reverse();
+  if (!last.length) { const li = document.createElement('li'); li.textContent = 'No residents yet. Be the first.'; ul.append(li); return; }
+  last.forEach(r => {
+    const n = residents.indexOf(r) + 1, li = document.createElement('li');
+    const u = document.createElement('span'); u.className = 'u'; u.textContent = r.user;
+    if (r.sample) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'example'; u.append(t); }
+    const m = document.createElement('span'); m.className = 'n'; m.textContent = '#' + fmt(n);
+    li.append(u, m); li.onclick = () => select(n, true); ul.append(li);
+  });
+}
+$('q').addEventListener('input', e => {
+  const v = e.target.value.trim(), msg = $('qMsg'); msg.className = 'msg';
+  if (v.length < 2) { msg.textContent = ''; return; }
+  const k = residents.findIndex(r => r.user.toLowerCase() === norm(v));
+  if (k >= 0) { msg.textContent = 'Found: house #' + fmt(k + 1); msg.classList.add('ok'); select(k + 1, true); }
+  else { msg.textContent = 'No resident with that name yet.'; msg.classList.add('err'); }
+});
+const badName = v => v.length < 2 || v.length > 40 || !/^[\p{L}\p{N} ._'-]+$/u.test(v);
+$('payBtn').onclick = () => {
+  const raw = clean($('uname').value || ''), v = norm(raw), msg = $('claimMsg'); msg.className = 'msg';
+  if (badName(raw)) { msg.textContent = 'Enter your name (2 to 40 characters, letters and numbers).'; msg.classList.add('err'); return; }
+  const have = residents.findIndex(r => r.user.toLowerCase() === v);
+  if (have >= 0) { msg.textContent = 'You are already a resident. Your house is #' + fmt(have + 1) + '.'; msg.classList.add('ok'); select(have + 1, true); return; }
+  const nextN = residents.length + 1;
+  if (nextN > 1000) { msg.textContent = 'All houses are taken.'; msg.classList.add('err'); return; }
+  select(nextN, true);
+  msg.textContent = 'Your future house: #' + fmt(nextN) + '. Comment "' + raw + '" on the latest post so your name gets added.'; msg.classList.add('ok');
+};
+
+new ResizeObserver(() => { const first = !W; resize(); if (first) { home(); select(1, false); } }).observe($('mapbox'));
+renderRecent();
+
+/* The real resident list lives in residents.json (row order = house number). If the file is missing, the example data above is used. */
+fetch('/api/residents', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject())
+  .catch(() => fetch('residents.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null))
+  .then(j => {
+  if (!j || !Array.isArray(j.residents)) return;
+  residents = j.residents.filter(x => x && typeof x.user === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.joined || ''))
+    .map(x => ({ user: x.user, joined: x.joined, sample: !!x.sample }));
+  assign(); renderRecent(); draw();
+  const q = $('q').value.trim(); if (q.length > 1) $('q').dispatchEvent(new Event('input'));
+}).catch(() => {});
+</script>
