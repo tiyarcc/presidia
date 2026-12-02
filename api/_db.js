@@ -10,7 +10,7 @@ const validName = n => n.length >= 2 && n.length <= 40 && /^[\p{L}\p{N} ._'-]+$/
 
 async function listResidents() {
   const r = await fetch(`${U}/rest/v1/residents?select=name,joined_at&order=id.asc&limit=${MAX}`, { headers: H });
-  if (!r.ok) throw new Error('list ' + r.status);
+  if (!r.ok) throw new Error('list ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 110));
   return (await r.json()).map(x => ({ user: x.name, joined: x.joined_at }));
 }
 async function addNames(names, date) {
