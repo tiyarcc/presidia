@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Newtopia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Newtopia is a virtual isometric city of 1,000 houses. Follow, comment your name, and a house lights up with your name on it.">
@@ -96,7 +97,7 @@ footer{margin-top:36px;color:var(--muted);font-size:12.5px;border-top:1px solid 
         <div class="chip"><small>Residents</small><b id="sTaken">0</b></div>
         <div class="chip"><small>Empty houses</small><b id="sFree">1,000</b></div>
       </div>
-      <div class="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zHome" aria-label="Show the whole city" style="font-size:14px">⌂</button></div>
+      <div class="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zDay" aria-label="Time of day: auto, day or night" style="font-size:16px">◐</button><button id="zHome" aria-label="Show the whole city" style="font-size:14px">⌂</button></div>
       <div class="legend"><span class="l1">Occupied</span><span class="l2">Empty</span></div>
       <div class="info" id="info" hidden>
         <button class="x" id="infoX" aria-label="Close">×</button>
@@ -153,9 +154,9 @@ footer{margin-top:36px;color:var(--muted);font-size:12.5px;border-top:1px solid 
 /* ===== Pengaturan pemilik kota: ubah di sini ===== */
 const CONFIG = {
   cityName: 'Newtopia',
-  presidentName: 'Newtopia',
-  facebookName: 'Newtopia',
-  facebookUrl: 'https://www.facebook.com/newtopiacity'
+  presidentName: 'the President',   // or your name / page name
+  facebookName: 'our page',        // your Facebook page or profile name
+  facebookUrl: 'https://www.facebook.com/'  // e.g. 'https://www.facebook.com/yourpage'
 };
 /* ================================================= */
 
@@ -221,7 +222,7 @@ const s2w = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - H / 2) / cam.z + ca
 const WALL = [[176,92,52],[168,96,70],[186,104,56],[160,88,60]];
 const ROOF = [[98,38,38],[86,44,44],[110,48,36],[70,40,52]];
 const rgb = (c, k = 1, a = 1) => `rgba(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0},${a})`;
-let selected = 0, tick = 0;
+let selected = 0, tick = 0, NVs = 'rgb(20,48,92)', T = 0, night = 1, dayMode = 'auto';
 
 function poly(pts, fill, stroke) {
   ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
@@ -236,7 +237,7 @@ function prism(u0, v0, u1, v1, z0, z1, cl, cr, ct, st) {
 function drawHouse(h, lit) {
   const cu = h.i + .5, cv_ = h.j + .5, a = h.a, e = a + .05, top = h.hw + h.rh;
   const wl = WALL[h.hue], rf = ROOF[h.hue];
-  const ST = 'rgba(205,238,255,.95)', NV = 'rgb(20,48,92)';
+  const ST = 'rgba(205,238,255,.95)', NV = NVs;
   const wL = lit ? rgb(wl) : NV, wR = lit ? rgb(wl, 1.3) : NV;
   const rL = lit ? rgb(rf) : NV, rR = lit ? rgb(rf, 1.45) : NV, sk = lit ? null : ST;
   poly([proj(cu - a, cv_ + a, 0), proj(cu + a, cv_ + a, 0), proj(cu + a, cv_ + a, h.hw), proj(cu - a, cv_ + a, h.hw)], wL, sk);
@@ -244,7 +245,12 @@ function drawHouse(h, lit) {
   const ap = proj(cu, cv_, top);
   poly([proj(cu - e, cv_ + e, h.hw), proj(cu + e, cv_ + e, h.hw), ap], rL, sk);
   poly([proj(cu + e, cv_ + e, h.hw), proj(cu + e, cv_ - e, h.hw), ap], rR, sk);
-  const win = lit ? 'rgb(255,220,128)' : 'rgba(160,205,245,.9)';
+  let win = 'rgba(160,205,245,.9)';
+  if (lit) {
+    const ph = h.n * 12.9898, f = (.84 + .16 * Math.sin(T * 1.7 + ph)) * (1 - .4 * (1 - night));
+    win = `rgb(${255 * f | 0},${220 * f | 0},${128 * f | 0})`;
+    if (night > .3 && cam.z > .22) { const c = proj(cu, cv_, 0); ctx.fillStyle = `rgba(255,190,90,${.06 * night})`; ctx.beginPath(); ctx.ellipse(c[0], c[1], 40, 20, 0, 0, 7); ctx.fill(); }
+  }
   [[.18, .40], [.60, .82]].forEach(([s0, s1]) => {
     const f = (s, t) => proj(cu - a + 2 * a * s, cv_ + a, t * h.hw);
     poly([f(s0, .38), f(s1, .38), f(s1, .78), f(s0, .78)], lit ? win : null, lit ? null : win);
@@ -254,7 +260,7 @@ function drawHouse(h, lit) {
   poly([g(.58, .38), g(.82, .38), g(.82, .78), g(.58, .78)], lit ? win : null, lit ? null : win);
 }
 function drawPalace(lit) {
-  const sl = lit ? 'rgb(178,128,96)' : 'rgb(20,48,92)', sr = lit ? 'rgb(232,186,138)' : 'rgb(20,48,92)', st = lit ? 'rgb(150,104,84)' : 'rgb(20,48,92)';
+  const sl = lit ? 'rgb(178,128,96)' : NVs, sr = lit ? 'rgb(232,186,138)' : NVs, st = lit ? 'rgb(150,104,84)' : NVs;
   const k = lit ? null : 'rgba(205,238,255,.95)';
   prism(22.35, 22.7, 26.65, 26.3, 0, 6, sl, sr, st, k);
   prism(22.6, 22.9, 23.5, 26.1, 6, 34, sl, sr, st, k);
@@ -266,19 +272,93 @@ function drawPalace(lit) {
   }
   const c = proj(24.5, 24.5, 66), rx = .95 * TW / Math.SQRT2, ry = .95 * TH / Math.SQRT2;
   ctx.beginPath(); ctx.ellipse(c[0], c[1] + 7, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fillStyle = lit ? 'rgb(190,140,110)' : 'rgb(20,48,92)'; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.lineWidth = 1 / cam.z; ctx.stroke(); }
+  ctx.fillStyle = lit ? 'rgb(190,140,110)' : NVs; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.lineWidth = 1 / cam.z; ctx.stroke(); }
   ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, rx * .95, 0, Math.PI, 0); ctx.closePath();
-  ctx.fillStyle = lit ? 'rgb(240,196,100)' : 'rgb(20,48,92)'; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.stroke(); }
+  ctx.fillStyle = lit ? 'rgb(240,196,100)' : NVs; ctx.fill(); if (k) { ctx.strokeStyle = k; ctx.stroke(); }
   ctx.beginPath(); ctx.moveTo(c[0], c[1] - rx * .95); ctx.lineTo(c[0], c[1] - rx * .95 - 52);
   ctx.strokeStyle = lit ? 'rgb(240,230,200)' : 'rgba(205,238,255,.95)'; ctx.lineWidth = 2 / cam.z * .8; ctx.stroke();
   poly([[c[0], c[1] - rx * .95 - 52], [c[0] + 34, c[1] - rx * .95 - 47], [c[0], c[1] - rx * .95 - 36]], 'rgb(206,48,48)');
 }
+
+/* ---------- living city: people, cars, day/night ---------- */
+const actors = [];
+const arnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const segs = [];
+for (let c = 4; c < N; c += 5) for (const ax of ['h', 'v']) {
+  let cur = null;
+  for (let t = 0; t <= N; t += .25) {
+    const x = ax === 'h' ? t : c + .5, y = ax === 'h' ? c + .5 : t;
+    const ok = Math.hypot(x - CC, y - CC) < rmax && !(x > 21.9 && x < 27.1 && y > 21.9 && y < 27.1);
+    if (ok) { if (!cur) cur = [t, t]; cur[1] = t; } else if (cur) { if (cur[1] - cur[0] > 3) segs.push({ ax, c, t0: cur[0], t1: cur[1] }); cur = null; }
+  }
+  if (cur && cur[1] - cur[0] > 3) segs.push({ ax, c, t0: cur[0], t1: cur[1] });
+}
+const CARC = [[214,70,60],[230,170,50],[70,140,210],[230,230,235],[90,180,120],[170,90,200]];
+const PEOC = [[240,120,90],[250,210,90],[110,190,250],[160,230,150],[230,140,220],[245,245,245]];
+function spawn() {
+  actors.length = 0;
+  if (!segs.length) return;
+  const nCars = Math.min(36, 8 + Math.floor(residents.length / 12)), nPeo = Math.min(90, 14 + residents.length);
+  const mk = (kind, n) => { for (let k = 0; k < n; k++) {
+    const sg = segs[(arnd() * segs.length) | 0], dir = arnd() < .5 ? 1 : -1;
+    actors.push({ kind, sg, dir, t: sg.t0 + arnd() * (sg.t1 - sg.t0), sp: kind === 'car' ? 2.2 + arnd() * 1.8 : .5 + arnd() * .5,
+      off: kind === 'car' ? dir * .17 : (arnd() < .5 ? -.38 : .38), col: (kind === 'car' ? CARC : PEOC)[(arnd() * 6) | 0], ph: arnd() * 6.28, u: 0, v: 0 });
+  } };
+  mk('car', nCars); mk('man', nPeo); stepActors(0);
+}
+function stepActors(dt) {
+  for (const a of actors) {
+    const g = a.sg; a.t += a.dir * a.sp * dt;
+    if (a.t > g.t1) { a.t = g.t1; a.dir = -1; if (a.kind === 'car') a.off = -.17; } else if (a.t < g.t0) { a.t = g.t0; a.dir = 1; if (a.kind === 'car') a.off = .17; }
+    if (g.ax === 'h') { a.u = a.t; a.v = g.c + .5 + a.off; } else { a.u = g.c + .5 + a.off; a.v = a.t; }
+  }
+}
+function drawActor(a) {
+  const night_ = night, c0 = proj(a.u, a.v, 0);
+  if (a.kind === 'car') {
+    const hz = a.sg.ax === 'h', L = .21, Wd = .09, col = a.col;
+    const u0 = a.u - (hz ? L : Wd), u1 = a.u + (hz ? L : Wd), v0 = a.v - (hz ? Wd : L), v1 = a.v + (hz ? Wd : L);
+    prism(u0, v0, u1, v1, 1, 5, rgb(col, .8), rgb(col, 1.1), rgb(col, 1.25), null);
+    const cu = .55, cw = hz ? [a.u - L * cu, a.u + L * cu, v0, v1] : [u0, u1, a.v - L * cu, a.v + L * cu];
+    prism(cw[0], cw[2], cw[1], cw[3], 5, 8, 'rgb(40,56,80)', 'rgb(52,72,100)', 'rgb(70,92,124)', null);
+    if (night_ > .25) {
+      const hf = proj(hz ? a.u + a.dir * L : a.u, hz ? a.v : a.v + a.dir * L, 3);
+      ctx.fillStyle = `rgba(255,236,170,${.9 * night_})`; ctx.beginPath(); ctx.arc(hf[0], hf[1], 2.2, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,220,130,${.14 * night_})`; ctx.beginPath(); ctx.arc(hf[0], hf[1], 11, 0, 7); ctx.fill();
+    }
+  } else {
+    const bob = Math.abs(Math.sin(T * 7 * a.sp + a.ph)) * 1.6;
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(c0[0], c0[1], 4, 2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = rgb(a.col, 1); ctx.fillRect(c0[0] - 2, c0[1] - 8 - bob, 4, 7);
+    ctx.fillStyle = 'rgb(246,214,176)'; ctx.beginPath(); ctx.arc(c0[0], c0[1] - 11 - bob, 2.3, 0, 7); ctx.fill();
+  }
+}
+const calmMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lightAt = t => Math.max(0, Math.min(1, .5 - .8 * Math.cos(2 * Math.PI * t / 120)));
+function setTime() { night = 1 - (dayMode === 'day' ? 1 : dayMode === 'night' ? 0 : lightAt(T)); }
+let lastTs = 0, gap = 33;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (ts - lastTs < gap || !W || document.hidden) return;
+  const dt = Math.min(.1, (ts - lastTs) / 1000); lastTs = ts; T += dt;
+  stepActors(dt); setTime();
+  const t0 = performance.now(); draw(); const took = performance.now() - t0;
+  gap = took > 24 ? 66 : 33;
+}
+$('zDay').onclick = () => {
+  dayMode = dayMode === 'auto' ? 'day' : dayMode === 'day' ? 'night' : 'auto';
+  $('zDay').textContent = dayMode === 'auto' ? '◐' : dayMode === 'day' ? '☀' : '☾';
+  setTime(); draw();
+};
 function draw() {
   if (!W) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#050a16'; ctx.fillRect(0, 0, W, H);
+  const dl = 1 - night, mixc = (a, b) => `rgb(${a.map((v, k) => v + (b[k] - v) * dl | 0)})`;
+  NVs = mixc([20, 48, 92], [112, 150, 196]);
+  ctx.fillStyle = mixc([5, 10, 22], [118, 176, 226]); ctx.fillRect(0, 0, W, H);
+  const cG = mixc([22, 44, 46], [86, 140, 92]), cR = mixc([34, 38, 50], [92, 96, 108]), cP = mixc([74, 72, 82], [150, 146, 154]);
   // stars
-  ctx.fillStyle = 'rgba(200,220,255,.5)';
+  ctx.fillStyle = `rgba(200,220,255,${.5 * night})`;
   for (let q = 0; q < 70; q++) ctx.fillRect((q * 97.3) % W, (q * 53.7) % (H * .5), 1.2, 1.2);
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
@@ -286,16 +366,20 @@ function draw() {
   for (let s = 0; s <= 2 * N; s++) for (let i = Math.max(0, s - N + 1); i <= Math.min(N - 1, s); i++) {
     const j = s - i, d = Math.hypot(i + .5 - CC, j + .5 - CC);
     if (d > rmax) continue;
-    ctx.fillStyle = inPlaza(i, j) ? '#4a4852' : isRoad(i, j) ? '#222632' : '#162c2e';
+    ctx.fillStyle = inPlaza(i, j) ? cP : isRoad(i, j) ? cR : cG;
     poly([proj(i, j), proj(i + 1, j), proj(i + 1, j + 1), proj(i, j + 1)], ctx.fillStyle, isRoad(i, j) || inPlaza(i, j) ? null : 'rgba(60,120,150,.28)');
   }
   const palaceLit = residents.length > 0;
-  let pd = false;
+  let pd = false, ai = 0;
+  const act = actors.slice().sort((a, b) => (a.u + a.v) - (b.u + b.v));
+  const flush = d => { while (ai < act.length && act[ai].u + act[ai].v < d) drawActor(act[ai++]); };
   for (const h of drawOrder) {
-    if (!pd && h.i + h.j > 50) { drawPalace(palaceLit); pd = true; }
+    if (!pd && h.i + h.j > 50) { flush(49); drawPalace(palaceLit); pd = true; }
+    flush(h.i + h.j + 1);
     drawHouse(h, owner.has(h.n));
   }
-  if (!pd) drawPalace(palaceLit);
+  if (!pd) { flush(49); drawPalace(palaceLit); }
+  flush(1e9);
   if (selected) {
     const h = houses[selected - 1], c = proj(h.i + .5, h.j + .5, 0);
     ctx.strokeStyle = '#ffb938'; ctx.lineWidth = 3 / cam.z;
@@ -395,7 +479,8 @@ $('payBtn').onclick = () => {
 };
 
 new ResizeObserver(() => { const first = !W; resize(); if (first) { home(); select(1, false); } }).observe($('mapbox'));
-renderRecent();
+renderRecent(); spawn(); setTime();
+if (!calmMotion) requestAnimationFrame(frame);
 
 /* The real resident list lives in residents.json (row order = house number). If the file is missing, the example data above is used. */
 fetch('/api/residents', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject())
@@ -404,7 +489,7 @@ fetch('/api/residents', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promi
   if (!j || !Array.isArray(j.residents)) return;
   residents = j.residents.filter(x => x && typeof x.user === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.joined || ''))
     .map(x => ({ user: x.user, joined: x.joined, sample: !!x.sample }));
-  assign(); renderRecent(); draw();
+  assign(); renderRecent(); spawn(); draw();
   const q = $('q').value.trim(); if (q.length > 1) $('q').dispatchEvent(new Event('input'));
 }).catch(() => {});
 
